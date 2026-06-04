@@ -724,3 +724,64 @@ async fn test_shortlog_committer_date_filter() {
     assert!(output.contains("TEST"));
     assert!(output.contains("Test Commit"));
 }
+
+//ADD
+#[tokio::test]
+#[serial]
+async fn test_shortlog_min_count_filters_authors(){
+    let temp_path =tempdir().unwrap();
+    test::setup_with_new_libra_in(temp_path.path()).await;
+    let _guard = ChangeDirGuard::new(temp_path.path());
+    let _ = create_test_commit_tree().await;
+
+    let args = ShortlogArgs::try_parse_from(["libra","--min-count","2"]).unwrap();
+    let mut buf = Vec::new();
+    shortlog::execute_to(args, &mut buf).await.unwrap();
+    let output = String::from_utf8(buf).unwrap();
+        assert!(output.contains("LEAVE"));
+        assert!(output.contains("SHY"));
+        assert!(output.contains("SunZo"));
+        assert!(!output.contains("GUXUE"));
+        assert!(!output.contains("LENGSA"));
+        assert!(!output.contains("MMONK"));
+}
+
+#[tokio::test]
+#[serial]
+async fn test_shortlog_top_limits_authors(){
+    let temp_path=tempdir().unwrap();
+    test::setup_with_new_libra_in(temp_path.path()).await;
+    let _guard=ChangeDirGuard::new(temp_path.path());
+    let _ = create_test_commit_tree().await;
+
+    let args=ShortlogArgs::try_parse_from(["libra","-n","--top","2"]).unwrap();
+    let mut buf = Vec::new();
+    shortlog::execute_to(args, &mut buf).await.unwrap();
+    let output = String::from_utf8(buf).unwrap();
+
+    assert!(output.contains("LEAVE"));
+    assert!(output.contains("SHY"));
+    assert!(!output.contains("SunZo"));
+    assert!(!output.contains("GUXUE"));
+    assert!(!output.contains("LENGSA"));
+    assert!(!output.contains("MMONK"));
+}
+
+#[tokio::test]
+#[serial]
+async fn test_shortlog_reverse_flips_order(){
+    let temp_path=tempdir().unwrap();
+    test::setup_with_new_libra_in(temp_path.path()).await;
+    let _guard=ChangeDirGuard::new(temp_path.path());
+    let _ = create_test_commit_tree().await;
+
+    let args=ShortlogArgs::try_parse_from(["libra","--reverse","-s"]).unwrap();
+    let mut buf = Vec::new();
+    shortlog::execute_to(args, &mut buf).await.unwrap();
+    let output = String::from_utf8(buf).unwrap();
+
+    let lines:Vec<_>=output.lines().collect();
+
+    assert!(lines[0].contains("SunZo"));
+    assert!(lines.last().unwrap().contains("GUXUE"));
+}

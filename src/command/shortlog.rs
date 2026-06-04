@@ -74,7 +74,10 @@ EXAMPLES:
     libra shortlog HEAD~5           Summarize a subset of history starting from a revision
     libra shortlog -n -s            Sort by commit count, suppress subjects (count only)
     libra shortlog --since 24h      Restrict to commits in the last 24 hours
-    libra shortlog --json           Structured JSON output for agents";
+    libra shortlog --json           Structured JSON output for agents
+    libra shortlog --top 10          Show only the top 10 authors
+    libra shortlog --min-count 10    Show only authors with at least 10 commits
+    libra shortlog --reverse        Reverse the final author order";
 
 #[derive(Parser, Debug)]
 #[command(after_help = SHORTLOG_EXAMPLES)]
@@ -101,6 +104,20 @@ pub struct ShortlogArgs {
 
     /// Revision to summarize. Defaults to HEAD.
     pub revision: Option<String>,
+
+    //ADD：
+    ///Show only the firt N authors after sorting/filtering
+    #[clap(long="top",value_name="N")]
+    pub top:Option<usize>,
+
+    ///Show only authors with at lease N commits
+    #[clap(long="min-count",value_name="N")]
+    pub min_count:Option<usize>,
+
+    ///Reverse the final author order
+    #[clap(long="reverse")]
+    pub reverse:bool,
+    
 }
 
 struct AuthorStats {
@@ -143,6 +160,10 @@ struct ShortlogOutput {
     total_authors: usize,
     total_commits: usize,
     authors: Vec<ShortlogAuthor>,
+    //ADD：
+    top:Option<usize>,
+    min_count:Option<usize>,
+    reverse:bool,
 }
 
 /// Runs shortlog and writes **human-readable** output to the given writer.
@@ -248,12 +269,31 @@ fn aggregate_shortlog(args: &ShortlogArgs, revision: &str, commits: Vec<Commit>)
     } else {
         authors.sort_by_key(|stats| stats.name.to_lowercase());
     }
+    
+    //ADD：
+    if let Some(min_count)=args.min_count{
+        authors.retain(|author| author.count>=min_count);
+    }
 
+    if args.reverse{
+        authors.reverse();
+    }
+
+    if let Some(top)=args.top{
+        authors.truncate(top);
+    }
     ShortlogOutput {
         revision: revision.to_string(),
         numbered: args.numbered,
         summary: args.summary,
         email: args.email,
+        
+        
+        //ADD：
+        top: args.top,
+        min_count: args.min_count,
+        reverse: args.reverse,
+
         total_authors: authors.len(),
         total_commits,
         authors,
@@ -399,6 +439,12 @@ mod tests {
 
         let args = ShortlogArgs::parse_from(["shortlog", "--since", "2024-01-01"]);
         assert!(args.since.is_some());
+
+        //DD：测试top、min_count、reverse参数
+        let args=ShortlogArgs::parse_form(["shortlog","--top","3","--min-count","2","--reverse"]);
+        assert!(args.top.is_some(3));
+        assert!(args.min_count.is_some(2));
+        assert!(args.reverse);
     }
 
     #[test]
